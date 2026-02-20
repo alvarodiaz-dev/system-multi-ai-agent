@@ -8,6 +8,7 @@ from agents.rag.rag import load_vectorstore
 from agents.router.router import GlobalState
 from langchain.tools import tool
 from langgraph.graph import MessagesState
+from langchain_mcp_adapters.client import MultiServerMCPClient
 
 @tool
 def nttdata_context(query: str) -> str:

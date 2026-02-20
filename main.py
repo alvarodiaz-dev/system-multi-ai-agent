@@ -27,7 +27,7 @@ async def upload_pdf(file: UploadFile = File(...)):
     
 @app.post("/ask")
 async def ask_question_to_ai(question: str):
-    result = graph.invoke({
+    result = await graph.ainvoke({
         "messages": [HumanMessage(content=question)]
     })
 

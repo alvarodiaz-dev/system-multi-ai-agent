@@ -5,6 +5,7 @@ from langgraph.prebuilt import ToolNode
 from langgraph.graph import MessagesState
 from langchain_core.messages import SystemMessage
 from langchain.chat_models import init_chat_model
+from agents.web.mcp_agent import get_web_agent
 
 @tool
 def web_scraping_tool(url: str) -> str:
@@ -51,5 +52,21 @@ def web_agent(state: MessagesState):
     return {
         "messages" : [response]
     }
-    
+
+async def web_node(state: MessagesState):
+    agent = await get_web_agent()
+
+    result = await agent.ainvoke({
+        "messages": state["messages"]
+    })
+
+    print("\n==== DEBUG MCP ====")
+    for msg in result["messages"]:
+        print(type(msg), getattr(msg, "content", None))
+    print("===================\n")
+
+    return {
+        "messages": result["messages"]
+    }
+
 tool_node = ToolNode(tools)
