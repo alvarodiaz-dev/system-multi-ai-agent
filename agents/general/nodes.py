@@ -4,11 +4,23 @@ from langgraph.graph import MessagesState
 from agents.router.router import GlobalState
 from langchain.chat_models import init_chat_model
 from langchain_core.messages import HumanMessage
+from langchain_openai import ChatOpenAI
+import os
+from dotenv import load_dotenv
+from langchain_core.messages import AIMessage
+
+load_dotenv()
 
 def general_agent(state: MessagesState):
-    llm = init_chat_model(model="gpt-5-nano", temperature=0)
-    question = state["messages"][-1].content
-    response = llm.invoke(question)
+    llm = ChatOpenAI(
+        model="meta-llama/llama-3.1-8b-instruct",
+        temperature=0,
+        openai_api_key=os.getenv("OPENROUTER_API_KEY"),
+        openai_api_base="https://openrouter.ai/api/v1",
+    )
+
+    response = llm.invoke(state["messages"])
+
     return {
-        "messages": state["messages"] + [HumanMessage(content=response.content)]
+        "messages": [AIMessage(content=response.content)]
     }

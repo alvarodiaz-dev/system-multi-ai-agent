@@ -3,8 +3,16 @@ from bs4 import BeautifulSoup
 from langchain.tools import tool
 from langgraph.prebuilt import ToolNode
 from langgraph.graph import MessagesState
+from typing import Union, List, Sequence
+from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.messages import SystemMessage
 from langchain.chat_models import init_chat_model
+from agents.web.mcp_agent import get_web_agent
+from langchain_core.messages import AIMessage, HumanMessage
+from agents.web.mcp_agent import get_web_agent
+from langgraph.graph import MessagesState
+from typing import Any, Sequence, Union, Dict
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from agents.web.mcp_agent import get_web_agent
 
 @tool
@@ -39,9 +47,9 @@ def web_agent(state: MessagesState):
 
     system_prompt = SystemMessage(
         content="""
-        Eres un asistente especializado en buscar información en internet.
-        Si necesitas información externa, utiliza la herramienta web_scraper.
-        Siempre responde de forma clara y estructurada.
+        Eres un asistente especializado en búsqueda web.
+        SIEMPRE debes usar la herramienta web_scraper para cualquier consulta que requiera datos actuales.
+        No inventes datos. Devuelve solo información basada en la web.
         """
     )
 
@@ -53,20 +61,34 @@ def web_agent(state: MessagesState):
         "messages" : [response]
     }
 
-async def web_node(state: MessagesState):
+async def web_node(state):
     agent = await get_web_agent()
 
-    result = await agent.ainvoke({
-        "messages": state["messages"]
-    })
+    user_question = state["messages"][0]
 
-    print("\n==== DEBUG MCP ====")
-    for msg in result["messages"]:
-        print(type(msg), getattr(msg, "content", None))
-    print("===================\n")
+    result = await agent.ainvoke({"messages": [user_question]})
+    print("MCP result:", result)
 
-    return {
-        "messages": result["messages"]
-    }
+    final_text = ""
 
-tool_node = ToolNode(tools)
+    if isinstance(result, dict):
+        msgs = result.get("messages", [])
+        for msg in reversed(msgs):
+            if isinstance(msg, AIMessage) and msg.content.strip():
+                final_text = msg.content
+                break
+            elif isinstance(msg, ToolMessage) and msg.content:
+                try:
+                    if isinstance(msg.content, list) and len(msg.content) > 0:
+                        final_text = msg.content[0].get("text", "")
+                        if final_text.strip():
+                            break
+                except Exception:
+                    continue
+
+    if not final_text:
+        final_text = "No se obtuvo respuesta del agente web."
+
+    return {"messages": [AIMessage(content=final_text)]}
+
+#tool_node = ToolNode(tools)

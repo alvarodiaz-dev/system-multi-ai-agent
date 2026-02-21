@@ -1,7 +1,8 @@
+import json
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import SystemMessage
+from typing import Any
 import os
-import json
 
 critic_llm = ChatOpenAI(
     model="meta-llama/llama-3.1-8b-instruct",
@@ -10,46 +11,35 @@ critic_llm = ChatOpenAI(
     openai_api_base="https://openrouter.ai/api/v1",
 )
 
-async def critic_node(state):
-    last_response = state["messages"][-1].content
+CRIT_PROMPT = """
+Actúa como revisor. Evalúa SOLO la última respuesta factual del análisis y devuelve JSON:
 
-    system_prompt = SystemMessage(
-        content="""
-        Eres un evaluador estricto de IA.
+{
+  "score": number,              // 0-100
+  "issues": ["texto", ...],
+  "feedback": "texto"
+}
 
-        Evalúa la respuesta anterior y devuelve JSON:
+Reglas:
+- Penaliza alucinaciones, falta de fuentes si corresponde, poca claridad.
+- Devuelve SOLO JSON.
+"""
 
-        {
-        "score": número entre 0 y 100,
-        "issues": ["lista de problemas detectados"],
-        "improved_answer": "respuesta final corregida o mejorada"
-        }
-
-        Reglas de puntuación:
-        - Restar puntos por alucinaciones
-        - Restar por falta de fuentes
-        - Restar por falta de claridad
-        - Restar por afirmaciones sin fundamento
-
-        Devuelve SOLO JSON válido.
-        """
-    )
-
-    response = await critic_llm.ainvoke([
-        system_prompt,
-        state["messages"][-1]
-    ])
+async def critic_node(state: Any):
+    last_analysis = state["messages"][-1]
+    sys = SystemMessage(content=CRIT_PROMPT)
 
     try:
-        data = json.loads(response.content)
-    except:
-        data = {
-            "score":50,
-            "issues": ["Invalid JSON from critic"],
-            "improved_answer": last_response
-        }
+        resp = await critic_llm.ainvoke([sys, last_analysis])
+        data = json.loads(resp.content)
+        score = int(data.get("score", 80))
+        issues = data.get("issues", [])
+        feedback = data.get("feedback") or "; ".join(issues) if issues else ""
+    except Exception:
+        score = 80
+        feedback = ""
 
-    state["critic_score"] = data["score"]
-    state["final_answer"] = data["improved_answer"]
-
-    return state
+    return {
+        "critic_score": score,
+        "critic_feedback": feedback
+    }

@@ -14,13 +14,58 @@ def router_node(state):
 
     question = state["messages"][-1].content
 
-    prompt = f"""
-        Clasifica la pregunta en alguna de estas categorias:
-        -internal_docs
-        -web
-        -general
+    prompt = prompt = f"""
+    Eres un sistema de clasificación para un sistema multi-agente.
 
-        pregunta: {question}
+    Debes clasificar la pregunta en EXACTAMENTE una de estas categorías:
+
+    - internal_docs
+    - web
+    - general
+
+    REGLAS DE CLASIFICACIÓN:
+
+    1) internal_docs:
+    Usar cuando la pregunta trate sobre:
+    - NTT DATA
+    - Normas internas
+    - Procedimientos internos
+    - Plataformas internas
+    - Documentación corporativa
+    - Procesos internos
+    - Información privada de la empresa
+    - Políticas internas
+    - Recursos internos
+    - Manuales internos
+
+    2) web:
+    Usar cuando la pregunta requiera:
+    - Información actual o reciente
+    - Noticias
+    - Datos en tiempo real
+    - Búsqueda en internet
+    - Información pública externa
+    - Precios actuales
+    - Información específica sobre empresas externas
+    - Eventos recientes
+
+    3) general:
+    Usar cuando la pregunta sea:
+    - Conocimiento general
+    - Definiciones
+    - Conceptos teóricos
+    - Explicaciones generales
+    - No requiera datos actuales
+    - No esté relacionada con NTT DATA
+
+    IMPORTANTE:
+    - Devuelve SOLO una palabra exacta.
+    - No expliques.
+    - No agregues texto adicional.
+    - Responde únicamente con: internal_docs, web o general.
+
+    Pregunta:
+    {question}
     """
 
     response = llm.invoke(prompt)
