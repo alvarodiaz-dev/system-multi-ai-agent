@@ -1,12 +1,9 @@
-import asyncio
-from langchain.chat_models import init_chat_model
 from langchain_openai import ChatOpenAI
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain.agents import create_agent
 import os
 
 _web_agent = None
-
 
 async def _build_web_agent():
     client = MultiServerMCPClient({

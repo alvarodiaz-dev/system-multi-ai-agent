@@ -14,7 +14,6 @@ def build_rag_graph():
 
     builder.set_entry_point("agent")
 
-    # Si el modelo quiere usar tool → ir a tools
     builder.add_conditional_edges(
         "agent",
         tools_condition,
@@ -24,7 +23,6 @@ def build_rag_graph():
         },
     )
 
-    # Después de ejecutar tool → volver al agente
     builder.add_edge("tools", "agent")
 
     return builder.compile()

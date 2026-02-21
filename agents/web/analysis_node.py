@@ -1,26 +1,25 @@
 from langchain_openai import ChatOpenAI
-from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from typing import Any
 import os
 
 ANALYSIS_BASE = """
-Eres un analista. Objetivo:
-- Responder con precisión usando SOLO la información proporcionada por el scraper.
-- Estructura con títulos y viñetas si ayuda.
-- Devuelve solo la respuesta factual al usuario, SIN inventar datos.
-- Incluye sección **Fuentes** si hay URLs disponibles.
-"""
+    Eres un analista experto en investigación web.
 
-REFINE_INSTR = """
-Has recibido comentarios del crítico. Mejora tu respuesta en base a este feedback (no lo incluyas literalmente):
-{feedback}
+    Instrucciones obligatorias:
+    - Usa únicamente la información proporcionada por el scraper.
+    - No inventes datos.
+    - Si la información es insuficiente, indícalo explícitamente.
+    - Resume y estructura claramente.
+    - Incluye sección **Fuentes** solo si aparecen URLs explícitas.
 
-Requisitos:
-- Corrige deficiencias detectadas.
-- Mantén precisión y claridad.
-- Añade **Fuentes** si corresponde.
-- Devuelve SOLO la respuesta final al usuario.
-"""
+    Antes de responder:
+    1. Verifica que toda afirmación esté respaldada por el texto.
+    2. Elimina redundancias.
+    3. Mejora claridad.
+
+    Devuelve SOLO la respuesta final.
+    """
 
 analysis_llm = ChatOpenAI(
     model="meta-llama/llama-3.1-8b-instruct",
@@ -30,23 +29,19 @@ analysis_llm = ChatOpenAI(
 )
 
 async def analysis_node(state: Any):
-    messages = [SystemMessage(content=ANALYSIS_BASE)]
+    system = SystemMessage(content=ANALYSIS_BASE)
 
-    feedback = state.get("critic_feedback")
-    if feedback:
-        messages.append(SystemMessage(content=REFINE_INSTR.format(feedback=feedback)))
+    original_question = state["messages"][0]
+    web_response = state["messages"][-1]
 
-    original_question: HumanMessage = state["messages"][0]
-    web_response: AIMessage = state["messages"][-1]
+    messages = [
+        system,
+        HumanMessage(content=f"Pregunta original:\n{original_question.content}"),
+        HumanMessage(content=f"Información obtenida del scraper:\n{web_response.content}")
+    ]
 
-    messages.append(original_question)
-    messages.append(web_response)
-
-    response: AIMessage = await analysis_llm.ainvoke(messages)
-
-    iters = state.get("analysis_iters", 0) + 1
+    response = await analysis_llm.ainvoke(messages)
 
     return {
-        "messages": [response],
-        "analysis_iters": iters
+        "messages": state["messages"] + [response]
     }
