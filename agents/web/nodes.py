@@ -1,5 +1,4 @@
 from langchain_core.messages import AIMessage
-from langchain_core.messages import AIMessage
 from agents.web.mcp_agent import get_web_agent
 
 #@tool
@@ -49,22 +48,48 @@ from agents.web.mcp_agent import get_web_agent
 #llm_with_tools = llm.bind_tools(tools)
 
 async def web_node(state):
-    agent = await get_web_agent()
 
-    user_question = state["messages"][0]
+    try:
+        agent = await get_web_agent()
+        user_question = state["messages"][-1]
 
-    result = await agent.ainvoke({"messages": [user_question]})
+        result = await agent.ainvoke({"messages": [user_question]})
 
-    if isinstance(result, dict) and "messages" in result:
-        return {"messages": result["messages"]}
-
-    if hasattr(result, "content"):
-        return {"messages": state["messages"] + [result]}
-
-    return {
-        "messages": state["messages"] + [
-            AIMessage(content="No se pudo obtener respuesta del agente web.")
-        ]
-    }
+        if not result: 
+            return{
+                "error" : "empty_web_response",
+                "messages": state["messages"],
+                "confidence": 0.0
+            }
+        
+        if isinstance(result, dict) and "messages" in result:
+            if not result["messages"]:
+                return{
+                    "error": "empty_web_response",
+                    "messages": state["messages"],
+                    "confidende": 0.0
+                }
+            return{
+            "messages": state["messages"] + result["messages"],
+            "confidence": 0.7
+            }
+        
+        if hasattr(result, "content"):
+            return{
+                "messages": state["messages"] + result,
+                "confidence": 0.7
+            }
+        return{
+            "error": "unexpected_web_format",
+            "messages": state["messages"],
+            "confidence": 0.0
+        }
+    
+    except Exception:
+        return {
+            "error": "web_failure",
+            "messages": state["messages"],
+            "confidence": 0.0
+        }
 
 #tool_node = ToolNode(tools)

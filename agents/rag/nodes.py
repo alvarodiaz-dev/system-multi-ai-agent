@@ -32,7 +32,7 @@ def nttdata_context(query: str) -> str:
     docs = vectorstore.similarity_search(query, k=3)
 
     if not docs:
-        return "No se encontraron documentos relevantes."
+        return "__NO_DOCS_FOUND__"
 
     return "\n\n".join([doc.page_content for doc in docs])
 
@@ -41,20 +41,27 @@ tools = [nttdata_context]
 llm = init_chat_model(model="gpt-5-nano", temperature=0)
 llm_with_tools = llm.bind_tools(tools)
 
-def rag_agent(state: MessagesState):
-    response = llm_with_tools.invoke(state["messages"])
-    return {"messages": [response]}
+def rag_agent(state: GlobalState):
 
-def internal_docs_agent(state: GlobalState):
-    llm = init_chat_model(model="gpt-5-nano", temperature=0)
+    try:
+        response = llm_with_tools.invoke(state["messages"])
 
-    tools = [nttdata_context]
-    llm_with_tools = llm.bind_tools(tools)
+        if "__NO_DOCS_FOUND__" in response.content:
+            return{
+                "error":"docs_not_found",
+                "messages": state["messages"],
+                "confidence": 0.0
+            }
+        return {
+            "messages": state["messages"] + [response],
+            "confidence": 0.85
+        }
 
-    response = llm_with_tools.invoke(state["question"])
-
-    print(response)
-    return {"answer": response.content}
-
+    except Exception:
+        return{
+            "error":"rag_failure",
+            "messages": state["messages"],
+            "confidence": 0.0
+        }
 
 tool_node = ToolNode(tools)

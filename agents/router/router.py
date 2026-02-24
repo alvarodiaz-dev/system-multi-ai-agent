@@ -1,10 +1,12 @@
-import os
-from typing import TypedDict
-from langchain.chat_models import init_chat_model
+from typing import TypedDict, List
+from langchain_core.messages import BaseMessage
 
 class GlobalState(TypedDict, total=False):
-    question: str
+    messages: List[BaseMessage]
     route: str
-    answer: str
+    error: str
+    confidence: float
+    fallback_attempet: bool
+    retry_count: int
 
 

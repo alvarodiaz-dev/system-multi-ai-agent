@@ -3,6 +3,8 @@ from agents.router.nodes import router_node
 from agents.rag.graph import build_rag_graph
 from agents.general.graph import build_general_graph
 from agents.web.graph import build_web_graph
+from agents.router.router import GlobalState
+from agents.fallback.fallback import fallback_node
 
 
 def build_router_graph(memory):
@@ -10,12 +12,13 @@ def build_router_graph(memory):
     general_graph = build_general_graph()
     web_graph = build_web_graph()
 
-    builder = StateGraph(MessagesState)
+    builder = StateGraph(GlobalState)
 
     builder.add_node("router", router_node)
     builder.add_node("internal_docs", rag_graph)
     builder.add_node("general", general_graph)
     builder.add_node("web", web_graph)
+    builder.add_node("fallback", fallback_node)
 
     builder.add_edge(START, "router")
 
@@ -29,8 +32,30 @@ def build_router_graph(memory):
         },
     )
 
-    builder.add_edge("internal_docs", END)
     builder.add_edge("general", END)
-    builder.add_edge("web", END)
+    builder.add_conditional_edge(
+        "internal_docs",
+        lambda state: "web" if state.get("error") == "docs_not_found" else END,
+        {
+            "web":"web",
+            END: END
+        }
+    )
+    builder.add_conditional_edges(
+        "web",
+        lambda state: "fallback" if state.get("error") else END,
+        {
+            "fallback":"fallback",
+            END: END
+        }
+    )
+
+    builder.add_conditional_edges(
+        "fallback",
+        lambda state:state["route"],
+        {
+            "general":"general"
+        }
+    )
 
     return builder.compile(checkpointer=memory)

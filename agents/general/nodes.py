@@ -1,26 +1,37 @@
-from typing import TypedDict
-
-from langgraph.graph import MessagesState
+from langchain.tools import tool
+from langchain_community.utilities import GoogleSerperAPIWrapper
 from agents.router.router import GlobalState
-from langchain.chat_models import init_chat_model
-from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
 import os
 from dotenv import load_dotenv
-from langchain_core.messages import AIMessage
+from langgraph.prebuilt import ToolNode
 
 load_dotenv()
 
-def general_agent(state: MessagesState):
-    llm = ChatOpenAI(
+search = GoogleSerperAPIWrapper()
+
+@tool
+def general_serper_search(query: str) -> str:
+    """
+    Utiliza esta herramienta cuando necesites información actual o reciente.
+    Devuelve resultados actualizados desde internet.
+    """
+    return search.run(query)
+
+llm = ChatOpenAI(
         model="meta-llama/llama-3.1-8b-instruct",
         temperature=0,
         openai_api_key=os.getenv("OPENROUTER_API_KEY"),
         openai_api_base="https://openrouter.ai/api/v1",
     )
 
-    response = llm.invoke(state["messages"])
+llm_with_tools = llm.bind_tools([general_serper_search])
+
+def general_agent(state: GlobalState):
+
+    response = llm_with_tools.invoke(state["messages"])
 
     return {
-        "messages": [AIMessage(content=response.content)]
+        "messages": state["messages"] + [response],
+        "confidence": 0.6
     }

@@ -2,12 +2,13 @@ from langgraph.graph import StateGraph, END
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import tools_condition
 from langgraph.graph import MessagesState
+from agents.router.router import GlobalState
 
 from agents.rag.nodes import rag_agent, tool_node
 
 def build_rag_graph():
 
-    builder = StateGraph(MessagesState)
+    builder = StateGraph(GlobalState)
 
     builder.add_node("agent", rag_agent)
     builder.add_node("tools", tool_node)
