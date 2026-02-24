@@ -8,11 +8,11 @@ def build_general_graph():
     graph = StateGraph(GlobalState)
 
     graph.add_node("general_agent", general_agent)
-    graph.add_node("tools", ToolNode[general_serper_search])
+    graph.add_node("tools", ToolNode([general_serper_search]))
 
     graph.add_edge(START, "general_agent")
 
-    graph.add_conditional_edge(
+    graph.add_conditional_edges(
         "general_agent",
         tools_condition,
         {

@@ -58,6 +58,11 @@ def router_node(state):
     - No requiera datos actuales
     - No esté relacionada con NTT DATA
 
+    4) pdf_generator:
+    Usar cuando la pregunta o indicación sea:
+    -crear pdf
+    -realizar reporte detallado
+
     IMPORTANTE:
     - Devuelve SOLO una palabra exacta.
     - No expliques.
@@ -76,6 +81,8 @@ def router_node(state):
         route = "internal_docs"
     elif "web" in route:
         route = "web"
+    elif "pdf_generator" in route:
+        route = "pdf_generator"
     else:
         route = "general"
 
