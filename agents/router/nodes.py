@@ -1,10 +1,22 @@
-from agents.router.router import GlobalState
-from langchain.chat_models import init_chat_model
-from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
+from langchain_core.prompts import ChatPromptTemplate
+from pydantic import BaseModel, Field
+from typing import Literal
 import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+class RouteDecision(BaseModel):
+    destination: Literal["internal_docs", "web", "general", "pdf_generator"] = Field(
+        description="El agente al que se debe enviar la consulta."
+    )
 
 def router_node(state):
+    print("--- ROUTER ANALIZANDO ---")
+    
+    question = state["messages"][-1].content
+
     llm = ChatOpenAI(
         model="meta-llama/llama-3.1-8b-instruct",
         temperature=0,
@@ -12,84 +24,47 @@ def router_node(state):
         openai_api_base="https://openrouter.ai/api/v1",
     )
 
-    if state.get("pdf_path") and not state.get("approved"):
-        return {"route": "pdf_generator"}
+    system_prompt = """Eres el clasificador de intenciones de NTT DATA.
+    
+    Analiza la pregunta y clasifícala siguiendo este ORDEN DE PRIORIDAD estricto:
 
-    question = state["messages"][-1].content
+    1: 'pdf_generator'
+    - SOLO y exclusivamente si el usuario pide explícitamente en el mensaje ACTUAL: "crear reporte", "generar pdf", "hacer informe".
 
-    prompt = prompt = f"""
-    Eres un sistema de clasificación para un sistema multi-agente.
+    2: 'internal_docs' (CRÍTICO)
+    - SI LA PREGUNTA MENCIONA: "NTT DATA", "la empresa", "nosotros", "normas", "reglas", "seguridad", "infracciones", "sanciones", "código", "política".
+    - Cualquier duda sobre cómo funciona la empresa o sus reglas internas VA AQUÍ.
 
-    Debes clasificar la pregunta en EXACTAMENTE una de estas categorías:
+    3: 'web'
+    - Solo para información EXTERNA pública: Noticias mundiales (CNN, BBC), clima, precios, tecnologías generales, cosas que buscarías en Google, siempre y cuando no se pida información actualizada.
 
-    - internal_docs
-    - web
-    - general
+    4: 'general' (Último recurso)
+    - Solo para: Saludos ("Hola", "Buenos días"), agradecimientos, o preguntas que NO tienen nada que ver con la empresa, tambien si se requiere buscar informacion en tiempo real en internet para obtener los ultimos resultados mas actualizados.
 
-    REGLAS DE CLASIFICACIÓN:
-
-    1) internal_docs:
-    Usar cuando la pregunta trate sobre:
-    - NTT DATA
-    - Normas internas
-    - Procedimientos internos
-    - Plataformas internas
-    - Documentación corporativa
-    - Procesos internos
-    - Información privada de la empresa
-    - Políticas internas
-    - Recursos internos
-    - Manuales internos
-
-    2) web:
-    Usar cuando la pregunta requiera:
-    - Información actual o reciente
-    - Noticias
-    - Datos en tiempo real
-    - Búsqueda en internet
-    - Información pública externa
-    - Precios actuales
-    - Información específica sobre empresas externas
-    - Eventos recientes
-
-    3) general:
-    Usar cuando la pregunta sea:
-    - Conocimiento general
-    - Definiciones
-    - Conceptos teóricos
-    - Explicaciones generales
-    - No requiera datos actuales
-    - No esté relacionada con NTT DATA
-    - charla común
-
-    4) pdf_generator:
-    Usar cuando la pregunta o indicación sea:
-    -crear pdf
-    -realizar reporte detallado
-
-    IMPORTANTE:
-    - Devuelve SOLO una palabra exacta.
-    - No expliques.
-    - No agregues texto adicional.
-    - Responde únicamente con: internal_docs, web o general.
-
-    Pregunta:
-    {question}
+    REGLA DE ORO: Si preguntas por "noticia", "precio" o "actualidad" -> ES WEB.
     """
 
-    response = llm.invoke(prompt)
+    structured_llm = llm.with_structured_output(RouteDecision)
+    
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", system_prompt),
+        ("human", "{question}")
+    ])
 
-    route = response.content.strip().lower()
+    router = prompt | structured_llm
 
-    if "internal_docs" in route:
-        route = "internal_docs"
-    elif "web" in route:
-        route = "web"
-    elif "pdf_generator" in route:
-        route = "pdf_generator"
-    else:
-        route = "general"
+    try:
+        decision = router.invoke({"question": question})
+        
+        if not decision or not decision.destination:
+            print("Router dudoso, enviando a: GENERAL")
+            return {"route": "general"}
 
-    return {
-        "route": route                               
-    }
+        route = decision.destination
+        print(f"Decisión del Router: {route.upper()}")
+        
+        return {"route": route}
+
+    except Exception as e:
+        print(f"Error Router: {e}. Fallback a GENERAL.")
+        return {"route": "general"}

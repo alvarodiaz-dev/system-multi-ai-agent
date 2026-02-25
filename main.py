@@ -9,6 +9,7 @@ from psycopg_pool import AsyncConnectionPool
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from graph import build_router_graph
 from agents.rag.rag import create_vectorstore_from_pdf
+from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
 
@@ -40,6 +41,19 @@ async def lifespan(app: FastAPI):
         yield
 
 app = FastAPI(lifespan=lifespan)
+
+origins = [
+    "http://localhost:3000", 
+    "http://localhost:5173",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"], 
+    allow_headers=["*"],
+)
 
 @app.post("/upload-pdf")
 async def upload_pdf(file: UploadFile = File(...)):
@@ -91,3 +105,27 @@ async def ask_question_to_ai(request: AskRequest):
         "question": request.question,
         "answer": final_answer,
     }
+
+@app.get("/chat-history/{user_id}")
+async def get_chat_history(user_id: str):
+    graph = app.state.graph
+    config = {"configurable": {"thread_id": user_id}}
+    
+    state_snapshot = await graph.aget_state(config)
+    messages = state_snapshot.values.get("messages", [])
+    
+    history = []
+    for msg in messages:        
+        if msg.type == "human":
+            history.append({
+                "role": "user",
+                "content": msg.content
+            })
+        elif msg.type == "ai":
+            if msg.content and msg.content.strip():
+                history.append({
+                    "role": "bot",
+                    "content": msg.content
+                })
+                
+    return {"history": history}
