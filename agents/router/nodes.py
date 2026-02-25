@@ -12,6 +12,9 @@ def router_node(state):
         openai_api_base="https://openrouter.ai/api/v1",
     )
 
+    if state.get("pdf_path") and not state.get("approved"):
+        return {"route": "pdf_generator"}
+
     question = state["messages"][-1].content
 
     prompt = prompt = f"""
@@ -57,6 +60,7 @@ def router_node(state):
     - Explicaciones generales
     - No requiera datos actuales
     - No esté relacionada con NTT DATA
+    - charla común
 
     4) pdf_generator:
     Usar cuando la pregunta o indicación sea:

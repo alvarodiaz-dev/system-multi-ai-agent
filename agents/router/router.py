@@ -1,8 +1,9 @@
-from typing import TypedDict, List
+from typing import TypedDict, List, Annotated
 from langchain_core.messages import BaseMessage
+from langgraph.graph.message import add_messages
 
 class GlobalState(TypedDict, total=False):
-    messages: List[BaseMessage]
+    messages: Annotated[List[BaseMessage], add_messages]
     route: str
     error: str
     confidence: float

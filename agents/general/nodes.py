@@ -4,7 +4,7 @@ from agents.router.router import GlobalState
 from langchain_openai import ChatOpenAI
 import os
 from dotenv import load_dotenv
-from langgraph.prebuilt import ToolNode
+from pydantic import BaseModel, Field
 
 load_dotenv()
 
@@ -35,3 +35,4 @@ def general_agent(state: GlobalState):
         "messages": state["messages"] + [response],
         "confidence": 0.6
     }
+

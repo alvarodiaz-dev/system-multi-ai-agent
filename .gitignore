@@ -3,6 +3,6 @@
 documents/
 __pycache__/
 *.pyc
-
+reports/
 storage/
 
